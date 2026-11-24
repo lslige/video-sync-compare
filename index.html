@@ -1,0 +1,1933 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同屏 · 视频同步对比工作台</title>
+<style>
+:root {
+  --bg: #0c0d0f;
+  --surface: #131519;
+  --surface-2: #1a1d23;
+  --surface-hover: #22262e;
+  --canvas: #050506;
+  --border: #232730;
+  --border-strong: #323844;
+  --fg: #eceef2;
+  --fg-muted: #8b929e;
+  --fg-subtle: #5a606b;
+  --primary-bg: #f0f2f5;
+  --primary-fg: #0c0d0f;
+  --accent: #e5a93c;
+  --accent-soft: rgba(229, 169, 60, 0.14);
+  --danger: #e56b5f;
+  --hud-bg: rgba(10, 11, 14, 0.76);
+  --hud-border: rgba(255, 255, 255, 0.09);
+  --tick: rgba(255, 255, 255, 0.08);
+  --tick-major: rgba(255, 255, 255, 0.18);
+  --shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #e9e8e3;
+  --surface: #f5f4f0;
+  --surface-2: #eceae4;
+  --surface-hover: #e2dfd7;
+  --canvas: #121211;
+  --border: #d0cdc4;
+  --border-strong: #b7b3a8;
+  --fg: #181817;
+  --fg-muted: #5c5a55;
+  --fg-subtle: #87847d;
+  --primary-bg: #181817;
+  --primary-fg: #f7f6f2;
+  --accent: #d44d27;
+  --accent-soft: rgba(212, 77, 39, 0.12);
+  --danger: #c93b2b;
+  --hud-bg: rgba(18, 18, 17, 0.82);
+  --hud-border: rgba(255, 255, 255, 0.14);
+  --tick: rgba(24, 24, 23, 0.09);
+  --tick-major: rgba(24, 24, 23, 0.22);
+  --shadow: 0 16px 40px rgba(20, 20, 18, 0.16);
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Inter", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.mono {
+  font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+button, select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--fg);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s, opacity 0.12s;
+}
+button:hover:enabled {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+button:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.btn-primary {
+  background: var(--primary-bg);
+  color: var(--primary-fg);
+  border-color: var(--primary-bg);
+  font-weight: 600;
+}
+.btn-primary:hover:enabled {
+  background: var(--primary-bg);
+  border-color: var(--primary-bg);
+  opacity: 0.88;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg-muted);
+}
+.btn-ghost:hover:enabled {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+svg.ico {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+/* ---------- 整体一屏三段骨架 ---------- */
+.app {
+  display: grid;
+  grid-template-rows: 46px 1fr 64px;
+  height: 100dvh;
+  width: 100vw;
+}
+
+/* ---------- 顶栏 ---------- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.logo-mark {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  width: 16px;
+  height: 14px;
+  padding: 2px;
+  border: 1.5px solid var(--fg);
+  border-radius: 3px;
+}
+.logo-mark i {
+  display: block;
+  background: var(--fg);
+  border-radius: 1px;
+}
+.logo-mark i:last-child { opacity: 0.45; }
+
+.brand-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--fg-subtle);
+}
+.app.is-playing .status-dot { background: #3ecf8e; }
+.app.is-ready .status-dot { background: var(--accent); }
+
+.notice-inline {
+  font-size: 11.5px;
+  color: var(--accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 380px;
+}
+
+.restore-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 5px;
+  font-size: 11.5px;
+  min-width: 0;
+}
+.restore-chip .r-text {
+  color: var(--fg);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.restore-chip button {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+  border-radius: 3px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.seg-group {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  height: 28px;
+}
+.seg-group button {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 11px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-muted);
+}
+.seg-group button.active {
+  background: var(--surface-2);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.field-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--fg-muted);
+}
+.field-pill select {
+  background: transparent;
+  border: 0;
+  color: var(--fg);
+  font-size: 11.5px;
+  cursor: pointer;
+  padding-right: 2px;
+}
+.field-pill select option {
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.vr {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.badge-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--fg-muted);
+  font-size: 10.5px;
+}
+
+/* ---------- 中央视频舞台 ---------- */
+.stage {
+  position: relative;
+  padding: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+.empty-box {
+  text-align: center;
+  max-width: 380px;
+}
+.empty-glyph {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  width: 40px;
+  height: 32px;
+  padding: 5px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  margin-bottom: 14px;
+  color: var(--fg-muted);
+}
+.empty-glyph span {
+  border: 1px solid var(--fg-subtle);
+  border-radius: 2px;
+}
+.empty-box h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.empty-box p {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  line-height: 1.6;
+}
+.empty-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+.empty-restore {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 12px;
+  max-width: 480px;
+}
+.empty-restore-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.empty-restore-info strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.empty-restore-info span {
+  font-size: 11px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+
+/* 视频矩阵 */
+#grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+#grid.cols-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+#grid.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+#grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+#grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+}
+#grid.quad {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+/* 单个视频槽位 */
+.card {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 32px minmax(0, 1fr) 34px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  transition: border-color 0.14s;
+}
+.card.selected {
+  border-color: var(--accent);
+}
+
+/* 槽头 */
+.slot-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.slot-idx {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-subtle);
+  flex-shrink: 0;
+}
+.card.selected .slot-idx { color: var(--accent); }
+
+.name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.slot-meta {
+  font-size: 11px;
+  color: var(--fg-subtle);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.slot-actions button {
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  border-radius: 4px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg-muted);
+}
+.slot-actions button:hover:enabled {
+  background: var(--surface-hover);
+  border-color: var(--border);
+  color: var(--fg);
+}
+.slot-actions .listen {
+  min-width: 60px;
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+.card.selected .slot-actions .listen {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  color: var(--accent);
+  font-weight: 600;
+}
+.slot-actions .remove:hover:enabled {
+  color: var(--danger);
+}
+
+/* 纯黑视频画布 */
+.screen {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  background: var(--canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.hud-ended {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  color: #d5d8de;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+.hud-error {
+  position: absolute;
+  inset: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  background: rgba(16, 12, 12, 0.88);
+  color: #ffb4a8;
+  font-size: 12px;
+  line-height: 1.6;
+  border-radius: 6px;
+}
+
+.tcbox {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--hud-bg);
+  border: 1px solid var(--hud-border);
+  backdrop-filter: blur(6px);
+  color: #eef0f4;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
+/* 底部精密刻度偏移尺（单行 34px） */
+.offset-bar {
+  display: grid;
+  grid-template-columns: auto auto minmax(90px, 1fr) auto auto auto;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.offset-bar button {
+  height: 22px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  border-radius: 3px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--fg-muted);
+}
+.offset-bar button:hover:enabled {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+
+.jog-strip {
+  position: relative;
+  height: 22px;
+  border-radius: 4px;
+  background-color: var(--bg);
+  background-image:
+    repeating-linear-gradient(90deg, var(--tick) 0, var(--tick) 1px, transparent 1px, transparent 8px),
+    repeating-linear-gradient(90deg, var(--tick-major) 0, var(--tick-major) 1px, transparent 1px, transparent 40px);
+  background-position: center center;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  overflow: hidden;
+  touch-action: none;
+}
+.jog-strip:hover {
+  border-color: var(--border-strong);
+}
+.jog-strip.dragging {
+  border-color: var(--accent);
+}
+.jog-zero {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-strong);
+  pointer-events: none;
+}
+.jog-fill {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: var(--accent-soft);
+  border-left: 1.5px solid var(--accent);
+  border-right: 1.5px solid var(--accent);
+  pointer-events: none;
+}
+.offval {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  line-height: 1;
+  font-size: 11px;
+  color: var(--fg-muted);
+  padding: 0 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  pointer-events: none;
+}
+.card.has-offset .offval {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------- 底部一体化主控坞 ---------- */
+.dock {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 16px 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.seek-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 16px;
+}
+#seek {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+#seek:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+#seek::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--primary-bg) var(--progress, 0%),
+    var(--border-strong) var(--progress, 0%)
+  );
+}
+#seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--primary-bg);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  margin-top: -4px;
+  transition: transform 0.1s;
+}
+#seek:hover:enabled::-webkit-slider-thumb {
+  transform: scale(1.15);
+}
+
+.dock-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.dock-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.sym-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sym-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+  cursor: pointer;
+}
+.kbd-hint {
+  font-size: 11px;
+  color: var(--fg-subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-center {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dock-center .play-btn {
+  min-width: 82px;
+  height: 30px;
+  padding: 0 14px;
+}
+
+.dock-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 30px;
+  line-height: 1;
+  font-size: 13px;
+}
+#current {
+  font-weight: 600;
+  color: var(--fg);
+  letter-spacing: 0.03em;
+}
+.tc-sep { color: var(--fg-subtle); }
+#duration {
+  color: var(--fg-muted);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+/* ---------- 侧滑历史记录抽屉 ---------- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  z-index: 30;
+}
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 360px;
+  max-width: 92vw;
+  background: var(--surface);
+  border-left: 1px solid var(--border-strong);
+  box-shadow: var(--shadow);
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+}
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 46px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.drawer-head strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 14px;
+}
+.hrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.hmain {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.htime {
+  font-size: 11.5px;
+  color: var(--fg);
+  font-weight: 500;
+}
+.hmeta {
+  color: var(--fg-subtle);
+  font-weight: 400;
+}
+.hnames {
+  font-size: 11px;
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hact {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.hact button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.hempty {
+  padding: 28px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-subtle);
+  line-height: 1.7;
+}
+.drawer-foot {
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 拖入遮罩 */
+body.dragging::after {
+  content: '松开鼠标，载入对比视频';
+  position: fixed;
+  inset: 10px;
+  border: 2px dashed var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+  z-index: 50;
+  pointer-events: none;
+}
+
+[hidden] { display: none !important; }
+
+@media (max-width: 900px) {
+  .kbd-hint { display: none; }
+  .slot-meta { display: none; }
+}
+</style>
+
+<div class="app" id="appRoot">
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="brand-group">
+      <span class="logo-mark" aria-hidden="true"><i></i><i></i></span>
+      <span class="brand-title">同屏对比</span>
+      <span class="status-pill"><span class="status-dot"></span><span id="status">等待添加视频</span></span>
+      <span class="notice-inline" id="notice" role="alert"></span>
+      <div class="restore-chip" id="restoreChip" hidden>
+        <span class="r-text" id="restoreChipText"></span>
+        <button id="restoreChipGo" class="btn-primary">恢复</button>
+        <button id="restoreChipDrop" class="btn-ghost" title="忽略">×</button>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="seg-group" role="group" aria-label="画面排布">
+        <button type="button" data-layout="auto" class="active" title="按竖屏/横屏比例自动选择最佳排布">自动</button>
+        <button type="button" data-layout="row" title="单行并排铺满高度（适合竖屏对比）">并排</button>
+        <button type="button" data-layout="quad" title="2×2 四宫格">宫格</button>
+      </div>
+
+      <label class="field-pill" title="时间码与逐帧步进基准帧率">
+        <span>帧率</span>
+        <select id="fpsSelect" class="mono">
+          <option value="auto">自动</option>
+          <option value="23.976">23.976</option>
+          <option value="24">24</option>
+          <option value="25">25</option>
+          <option value="29.97">29.97</option>
+          <option value="30">30</option>
+          <option value="50">50</option>
+          <option value="59.94">59.94</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+
+      <button type="button" id="themeBtn" class="btn-ghost" title="切换暗房深色 / 博朗浅灰">浅灰</button>
+
+      <button type="button" id="historyBtn" title="查看历史对比记录">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+        <span>历史</span>
+        <span class="badge-num mono" id="historyCount">0</span>
+      </button>
+
+      <span class="vr"></span>
+
+      <button type="button" id="clear" class="btn-ghost" disabled>清空</button>
+      <button type="button" id="add" class="btn-primary">
+        <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>添加视频</span>
+      </button>
+    </div>
+  </header>
+
+  <input id="files" type="file" accept="video/*,.mkv,.mov,.mp4,.webm,.m4v,.avi" multiple hidden>
+  <input id="replacement" type="file" accept="video/*,.mkv,.mov,.mp4,.webm,.m4v,.avi" hidden>
+
+  <!-- 中央主画布 -->
+  <main class="stage">
+    <div id="empty" class="empty-state">
+      <div class="empty-box">
+        <div class="empty-glyph" aria-hidden="true"><span></span><span></span></div>
+        <h2>拖入 2～4 个本地视频同步审看</h2>
+        <p>本地浏览器直接解码，文件不上传。竖屏自动一字并排铺满高度，横屏自动分格。</p>
+        <div class="empty-actions">
+          <button type="button" id="emptyAdd" class="btn-primary">选择本地视频</button>
+        </div>
+      </div>
+      <div id="restore" class="empty-restore" hidden>
+        <div class="empty-restore-info">
+          <strong>继续上次的对比</strong>
+          <span id="restoreDesc"></span>
+        </div>
+        <button type="button" id="restoreGo" class="btn-primary">一键恢复</button>
+        <button type="button" id="restoreDrop" class="btn-ghost">忽略</button>
+      </div>
+    </div>
+
+    <div id="grid" aria-label="视频对比区域" hidden></div>
+  </main>
+
+  <!-- 底部主控坞 -->
+  <footer class="dock">
+    <div class="timeline-row">
+      <div class="seek-wrap">
+        <input id="seek" type="range" min="0" max="0" step="0.001" value="0" aria-label="所有视频的播放进度" disabled>
+      </div>
+    </div>
+    <div class="dock-bar">
+      <div class="dock-left">
+        <label class="sym-toggle" title="勾选后，拖动某一条偏移刻度尺时，其他视频朝反方向同步移动相同帧数">
+          <input type="checkbox" id="symDrag">
+          <span>对称拖动偏移</span>
+        </label>
+        <span class="kbd-hint">空格 播放 · ←/→ 逐帧 · Shift+←/→ 跳1秒 · 左右拖底部刻度条调单条偏移</span>
+      </div>
+
+      <div class="dock-center">
+        <button type="button" id="restart" disabled title="全部回到 0 秒">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+          <span>开头</span>
+        </button>
+        <button type="button" id="prevFrame" class="mono" disabled title="上一帧（←）">−1帧</button>
+        <button type="button" id="play" class="btn-primary play-btn" disabled>▶ 开始</button>
+        <button type="button" id="nextFrame" class="mono" disabled title="下一帧（→）">+1帧</button>
+      </div>
+
+      <div class="dock-right mono">
+        <span id="current">00:00:00:00</span>
+        <span class="tc-sep">/</span>
+        <span id="duration">00:00:00:00</span>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- 右侧历史记录抽屉 -->
+<div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+<aside class="drawer" id="historyDrawer" hidden aria-label="历史记录面板">
+  <div class="drawer-head">
+    <strong>历史对比记录</strong>
+    <button type="button" id="drawerClose" class="btn-ghost">关闭</button>
+  </div>
+  <div class="drawer-body" id="historyList"></div>
+  <div class="drawer-foot">
+    <span style="font-size:11px;color:var(--fg-subtle)">仅保存在本机浏览器</span>
+    <button type="button" id="historyClear" class="btn-ghost">清空全部</button>
+  </div>
+</aside>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const IDS = [
+  'appRoot','grid','empty','emptyAdd','add','clear','files','replacement','notice',
+  'play','restart','status','seek','current','duration','prevFrame','nextFrame',
+  'fpsSelect','symDrag','themeBtn','restore','restoreDesc','restoreGo','restoreDrop',
+  'restoreChip','restoreChipText','restoreChipGo','restoreChipDrop',
+  'historyBtn','historyCount','historyDrawer','drawerBackdrop','drawerClose','historyList','historyClear'
+];
+const ui = Object.fromEntries(IDS.map(id => [id, $(id)]));
+const MAX = 4;
+const COMMON_FPS = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60];
+const HISTORY_LIMIT = 20;
+
+let items = [], audible = null, nextId = 0, replaceId = null;
+let position = 0, anchor = 0, running = false, wanted = false, starting = false, epoch = 0;
+let scrubbing = false, scrubPending = null;
+let fpsOverride = 'auto';
+let layoutMode = 'auto';
+let pendingRestore = null;
+let history = [], lastSaved = null;
+let saveTimer = null;
+
+/* ---------- 存储 ---------- */
+const DB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const req = indexedDB.open('video-compare', 1);
+    req.onupgradeneeded = () => { try { req.result.createObjectStore('kv'); } catch (e) {} };
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+  }));
+  return {
+    async get(key) {
+      try {
+        const db = await open();
+        return await new Promise(res => {
+          const s = db.transaction('kv', 'readonly').objectStore('kv');
+          const r = s.get(key);
+          r.onsuccess = () => res(r.result ?? null);
+          r.onerror = () => res(null);
+        });
+      } catch (e) { return null; }
+    },
+    async set(key, value) {
+      try {
+        const db = await open();
+        return await new Promise(res => {
+          const s = db.transaction('kv', 'readwrite').objectStore('kv');
+          const r = s.put(value, key);
+          r.onsuccess = () => res(true);
+          r.onerror = () => res(false);
+        });
+      } catch (e) { return false; }
+    }
+  };
+})();
+
+/* ---------- 时间与帧 ---------- */
+const masterFps = () => {
+  if (fpsOverride !== 'auto') return Number(fpsOverride);
+  const withFps = items.filter(i => i.duration > 0 && i.fps > 0);
+  if (!withFps.length) return 30;
+  withFps.sort((a, b) => b.duration - a.duration);
+  return withFps[0].fps || 30;
+};
+const nominalFps = () => Math.max(1, Math.round(masterFps()));
+const duration = () => Math.max(0, ...items.map(i => i.error ? 0 : Math.max(0, (i.duration || 0) - i.offset)));
+const now = () => running ? Math.min(duration(), position + (performance.now() - anchor) / 1000) : position;
+const endTime = i => Math.max(0, (i.duration || 0) - 0.001);
+const videoTime = (i, t) => Math.max(0, Math.min(endTime(i), t + i.offset));
+const active = t => items.filter(i => !i.error && i.duration && (t + i.offset) > -0.001 && (t + i.offset) < i.duration - 0.025);
+const healthy = () => items.length > 0 && items.every(i => i.duration > 0 && !i.error);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function tc(t, fps) {
+  const f = Math.max(1, Math.round(fps));
+  const total = Math.max(0, Math.round((t || 0) * fps));
+  const ff = total % f;
+  const secs = Math.floor(total / f);
+  const ss = secs % 60, mm = Math.floor(secs / 60) % 60, hh = Math.floor(secs / 3600);
+  const pad = n => String(n).padStart(2, '0');
+  return (hh ? String(hh) + ':' : '00:') + pad(mm) + ':' + pad(ss) + ':' + pad(ff);
+}
+
+const offsetText = i => {
+  const fps = nominalFps();
+  const frameDelta = Math.round(i.offset * fps);
+  if (frameDelta === 0 && Math.abs(i.offset) < 0.004) return '偏移 0f';
+  const sign = frameDelta > 0 ? '+' : '';
+  return sign + frameDelta + 'f · ' + (i.offset >= 0 ? '+' : '') + i.offset.toFixed(2) + 's';
+};
+
+/* ---------- 布局计算 ---------- */
+function computeGridClass() {
+  const n = items.length;
+  if (n <= 1) return 'cols-1';
+  if (layoutMode === 'row') return 'cols-' + n;
+  if (layoutMode === 'quad') return n === 2 ? 'cols-2' : 'quad';
+  if (n === 2) return 'cols-2';
+  const known = items.filter(i => i.video.videoWidth && i.video.videoHeight);
+  const portraitCount = known.filter(i => i.video.videoHeight >= i.video.videoWidth).length;
+  const mostlyPortrait = known.length > 0 && portraitCount >= Math.ceil(known.length / 2);
+  if (n === 3) return mostlyPortrait ? 'cols-3' : 'quad';
+  return (mostlyPortrait && window.innerWidth >= 1360) ? 'cols-4' : 'quad';
+}
+
+/* ---------- 播放核心 ---------- */
+function freeze() {
+  position = now(); running = false; epoch++; starting = false;
+  items.forEach(i => { i.video.pause(); i.video.playbackRate = 1; });
+}
+function align(t) {
+  for (const i of items) {
+    if (!i.duration || i.error) continue;
+    const target = videoTime(i, t);
+    if (Math.abs(i.video.currentTime - target) > 0.008) i.video.currentTime = target;
+  }
+}
+let liveQueued = false;
+function alignLive() {
+  if (liveQueued) return;
+  liveQueued = true;
+  requestAnimationFrame(() => {
+    liveQueued = false;
+    position = clamp(position, 0, duration());
+    if (!running) align(position);
+    render();
+  });
+}
+function stop() { wanted = false; freeze(); render(); }
+function seek(t) {
+  const wasWanted = wanted;
+  freeze();
+  position = clamp(t, 0, duration());
+  align(position);
+  render();
+  if (wasWanted) resume();
+}
+function stepFrames(n) {
+  const fps = masterFps();
+  const frame = Math.round(now() * fps) + n;
+  seek(Math.max(0, frame / fps));
+}
+
+function updateSeekProgress(val, max) {
+  const pct = max > 0 ? clamp((val / max) * 100, 0, 100) : 0;
+  ui.seek.style.setProperty('--progress', pct.toFixed(2) + '%');
+}
+
+function render() {
+  const total = duration();
+  const totalFps = masterFps();
+  const t = now();
+
+  ui.empty.hidden = items.length > 0;
+  ui.grid.hidden = items.length === 0;
+  ui.grid.className = computeGridClass();
+
+  ui.add.disabled = items.length >= MAX;
+  ui.clear.disabled = !items.length;
+
+  const blocked = active(position).some(i => i.video.readyState < 3 || i.video.seeking);
+  const ok = healthy();
+  ui.play.disabled = !ok || (!wanted && !running && blocked);
+  ui.prevFrame.disabled = !ok;
+  ui.nextFrame.disabled = !ok;
+  ui.restart.disabled = !ok;
+  ui.seek.disabled = !ok;
+  ui.seek.max = total;
+
+  if (!scrubbing) {
+    ui.seek.value = t;
+    ui.current.textContent = tc(t, totalFps);
+    updateSeekProgress(t, total);
+  }
+  ui.duration.textContent = tc(total, totalFps);
+
+  const autoLabel = '自动' + (items.some(i => i.fps > 0) ? '(' + (Number.isInteger(totalFps) ? totalFps : totalFps.toFixed(2)) + ')' : '');
+  if (ui.fpsSelect.options[0].textContent !== autoLabel) ui.fpsSelect.options[0].textContent = autoLabel;
+
+  ui.play.textContent = wanted ? 'Ⅱ 暂停' : position >= total && total ? '↺ 重播' : position > 0 ? '▶ 继续' : '▶ 开始';
+
+  const statusText = !items.length ? '等待添加视频'
+    : items.some(i => i.error) ? '存在无法解码文件'
+    : !ok ? '正在读取元数据…'
+    : wanted && !running ? '缓冲对齐中…'
+    : running ? '同步播放 · ' + items.length + '/' + MAX
+    : position >= total ? '播放结束 · ' + items.length + '/' + MAX
+    : scrubbing ? '正在定位…' : '已就绪 · ' + items.length + '/' + MAX;
+  ui.status.textContent = statusText;
+  ui.appRoot.classList.toggle('is-playing', running);
+  ui.appRoot.classList.toggle('is-ready', ok && !running);
+
+  if (lastSaved && lastSaved.files && lastSaved.files.length) {
+    ui.restore.hidden = items.length > 0;
+    ui.restoreChip.hidden = items.length === 0;
+  } else {
+    ui.restore.hidden = true;
+    ui.restoreChip.hidden = true;
+  }
+
+  for (const i of items) {
+    const isAudible = i.id === audible;
+    const hasOff = Math.abs(i.offset) >= 0.004;
+    i.card.classList.toggle('selected', isAudible);
+    i.card.classList.toggle('has-offset', hasOff);
+    i.video.muted = !isAudible;
+    i.listen.textContent = isAudible ? '● 正在听' : '听这个';
+    i.listen.setAttribute('aria-pressed', String(isAudible));
+
+    const meta = i.duration
+      ? (i.fps ? (Number.isInteger(i.fps) ? i.fps : i.fps.toFixed(2)) + 'fps' : '--fps') + ' · ' + i.video.videoWidth + '×' + i.video.videoHeight
+      : '读取中…';
+    if (i.metaEl.textContent !== meta) i.metaEl.textContent = meta;
+
+    i.idxEl.textContent = String(items.indexOf(i) + 1).padStart(2, '0');
+    i.endedEl.hidden = !(i.duration && (t + i.offset) >= i.duration - 0.025);
+    i.errEl.hidden = !i.error;
+    if (i.error) i.errEl.textContent = i.error;
+
+    const curV = clamp(t + i.offset, 0, i.duration || 0);
+    const tcStr = i.error ? '' : tc(curV, i.fps || totalFps) + ' / ' + tc(i.duration || 0, i.fps || totalFps);
+    if (i.tcbox.textContent !== tcStr) i.tcbox.textContent = tcStr;
+    i.tcbox.hidden = !!i.error || !i.duration;
+
+    i.offval.textContent = offsetText(i);
+    const ratio = clamp(i.offset / 3, -1, 1);
+    if (Math.abs(ratio) < 0.005) {
+      i.jogFill.style.width = '0%';
+      i.jogFill.style.left = '50%';
+    } else if (ratio > 0) {
+      i.jogFill.style.left = '50%';
+      i.jogFill.style.width = (ratio * 50).toFixed(1) + '%';
+    } else {
+      const w = (-ratio * 50);
+      i.jogFill.style.left = (50 - w).toFixed(1) + '%';
+      i.jogFill.style.width = w.toFixed(1) + '%';
+    }
+  }
+}
+
+function fail(i, message) { i.error = message; stop(); }
+
+function snapFps(v) {
+  let best = null, bestDiff = Infinity;
+  for (const c of COMMON_FPS) {
+    const d = Math.abs(c - v);
+    if (d < bestDiff) { bestDiff = d; best = c; }
+  }
+  if (best !== null && bestDiff <= 0.6) return best;
+  return Math.round(v * 100) / 100;
+}
+
+function probeFps(i) {
+  const video = i.video;
+  if (!video.requestVideoFrameCallback || i.fps) return;
+  try {
+    i.probing = true;
+    video.muted = true;
+    video.currentTime = 0;
+    const samples = [];
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { video.pause(); video.currentTime = 0; } catch (e) {}
+      const deltas = [];
+      for (let k = 1; k < samples.length; k++) {
+        const d = samples[k] - samples[k - 1];
+        if (d > 0.002) deltas.push(d);
+      }
+      deltas.sort((a, b) => a - b);
+      const med = deltas.length ? deltas[Math.max(0, Math.floor(deltas.length * 0.1))] : 0;
+      if (med) i.fps = snapFps(1 / med);
+      i.probing = false;
+      render();
+    };
+    const started = performance.now();
+    const onFrame = (ts, meta) => {
+      samples.push(meta.mediaTime);
+      if (samples.length >= 16 || performance.now() - started > 900) return finish();
+      video.requestVideoFrameCallback(onFrame);
+    };
+    video.play().then(() => video.requestVideoFrameCallback(onFrame)).catch(() => { i.probing = false; });
+    setTimeout(finish, 1500);
+  } catch (e) { i.probing = false; }
+}
+
+function make(file, handle) {
+  const id = ++nextId;
+  const url = URL.createObjectURL(file);
+  const card = document.createElement('section');
+  card.className = 'card';
+  card.innerHTML =
+    '<div class="slot-head">'
+      + '<span class="slot-idx mono">01</span>'
+      + '<span class="name"></span>'
+      + '<span class="slot-meta mono"></span>'
+      + '<div class="slot-actions">'
+        + '<button type="button" class="listen"></button>'
+        + '<button type="button" class="replace">替换</button>'
+        + '<button type="button" class="remove" title="移除此视频">×</button>'
+      + '</div>'
+    + '</div>'
+    + '<div class="screen" title="点击切换监听此视频声音">'
+      + '<video playsinline preload="auto" disablepictureinpicture></video>'
+      + '<span class="hud-ended mono" hidden>已结束</span>'
+      + '<div class="hud-error" hidden></div>'
+      + '<span class="tcbox mono"></span>'
+    + '</div>'
+    + '<div class="offset-bar">'
+      + '<button type="button" class="mono" data-step="-10" title="延后10帧">−10</button>'
+      + '<button type="button" class="mono" data-step="-1" title="延后1帧">−1</button>'
+      + '<div class="jog-strip" tabindex="0" role="slider" aria-label="左右拖动调整帧偏移（双击归零）" title="按住左右拖动实时调帧偏移，双击归零">'
+        + '<span class="jog-zero"></span>'
+        + '<span class="jog-fill"></span>'
+        + '<span class="offval mono">偏移 0f</span>'
+      + '</div>'
+      + '<button type="button" class="mono" data-step="1" title="提前1帧">+1</button>'
+      + '<button type="button" class="mono" data-step="10" title="提前10帧">+10</button>'
+      + '<button type="button" class="offreset" title="偏移归零">归零</button>'
+    + '</div>';
+
+  const video = card.querySelector('video');
+  const jog = card.querySelector('.jog-strip');
+  const i = {
+    id, file, handle: handle || null, url, card, video,
+    duration: 0, fps: 0, offset: 0, error: '', probing: false,
+    idxEl: card.querySelector('.slot-idx'),
+    metaEl: card.querySelector('.slot-meta'),
+    listen: card.querySelector('.listen'),
+    endedEl: card.querySelector('.hud-ended'),
+    errEl: card.querySelector('.hud-error'),
+    tcbox: card.querySelector('.tcbox'),
+    jog,
+    jogFill: card.querySelector('.jog-fill'),
+    offval: card.querySelector('.offval')
+  };
+
+  const nameEl = card.querySelector('.name');
+  nameEl.textContent = file.name;
+  nameEl.title = file.name;
+
+  const setAudible = () => { audible = id; render(); };
+  i.listen.onclick = setAudible;
+  card.querySelector('.screen').onclick = setAudible;
+  card.querySelector('.replace').onclick = () => { replaceId = id; ui.replacement.click(); };
+  card.querySelector('.remove').onclick = () => remove(id);
+
+  /* 刻度尺拖拽实时偏移 */
+  let dragStartX = 0, baseOffsets = [], dragResume = false;
+  jog.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    jog.setPointerCapture(e.pointerId);
+    i.dragging = true;
+    jog.classList.add('dragging');
+    dragStartX = e.clientX;
+    baseOffsets = items.map(x => x.offset);
+    if (wanted && running) { freeze(); dragResume = true; }
+  });
+  jog.addEventListener('pointermove', e => {
+    if (!i.dragging) return;
+    const dx = e.clientX - dragStartX;
+    const pxPerFrame = e.shiftKey ? 1.5 : 4;
+    const deltaFrames = Math.round(dx / pxPerFrame);
+    const dSec = deltaFrames / nominalFps();
+    const sym = !!(ui.symDrag && ui.symDrag.checked) && items.length > 1;
+    items.forEach((x, idx) => {
+      const b = baseOffsets[idx] || 0;
+      const next = x === i ? b + dSec : (sym ? b - dSec : x.offset);
+      x.offset = Math.round(next * 1000) / 1000;
+    });
+    alignLive();
+  });
+  const endJog = () => {
+    if (!i.dragging) return;
+    i.dragging = false;
+    jog.classList.remove('dragging');
+    if (dragResume) { dragResume = false; resume(); }
+    scheduleSave();
+  };
+  jog.addEventListener('pointerup', endJog);
+  jog.addEventListener('pointercancel', endJog);
+  jog.addEventListener('dblclick', () => {
+    i.offset = 0;
+    alignLive();
+    scheduleSave();
+  });
+  jog.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 10 : 1);
+    applyStepOffset(i, step);
+  });
+
+  function applyStepOffset(targetItem, frameSteps) {
+    const dSec = frameSteps / nominalFps();
+    const sym = !!(ui.symDrag && ui.symDrag.checked) && items.length > 1;
+    items.forEach(x => {
+      if (x === targetItem) x.offset = Math.round((x.offset + dSec) * 1000) / 1000;
+      else if (sym) x.offset = Math.round((x.offset - dSec) * 1000) / 1000;
+    });
+    position = clamp(position, 0, duration());
+    if (!running) align(position);
+    render();
+    scheduleSave();
+  }
+
+  card.querySelectorAll('[data-step]').forEach(btn => {
+    btn.onclick = () => applyStepOffset(i, Number(btn.dataset.step));
+  });
+  card.querySelector('.offreset').onclick = () => {
+    i.offset = 0;
+    position = clamp(position, 0, duration());
+    if (!running) align(position);
+    render();
+    scheduleSave();
+  };
+
+  video.muted = true;
+  video.addEventListener('loadedmetadata', () => {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) {
+      fail(i, '无法读取时长，请转换为 H.264 / AAC 编码的 MP4。');
+      return;
+    }
+    i.duration = video.duration;
+    render();
+    probeFps(i);
+  });
+  video.addEventListener('error', () => fail(i, '无法播放「' + file.name + '」：编码不受支持或文件损坏，请转为 H.264 MP4。'));
+  video.addEventListener('waiting', () => { if (running && !i.probing && active(now()).includes(i)) { freeze(); align(position); render(); } });
+  video.addEventListener('loadeddata', () => { if (!video.videoWidth) fail(i, '「' + file.name + '」没有可解码的视频画面。'); });
+  for (const event of ['canplay', 'loadeddata', 'seeked']) video.addEventListener(event, render);
+  video.src = url;
+  return i;
+}
+
+function dispose(i) {
+  i.video.pause();
+  i.video.removeAttribute('src');
+  i.video.load();
+  URL.revokeObjectURL(i.url);
+  i.card.remove();
+}
+
+function remove(id) {
+  stop();
+  const index = items.findIndex(i => i.id === id);
+  if (index < 0) return;
+  const [old] = items.splice(index, 1);
+  dispose(old);
+  if (audible === id) audible = items[0] ? items[0].id : null;
+  position = Math.min(position, duration());
+  align(position);
+  render();
+  scheduleSave();
+}
+
+function add(fileList, metaList) {
+  ui.notice.textContent = '';
+  const list = Array.from(fileList || []);
+  if (!list.length) return;
+  stop();
+  const candidates = list.filter(f => f && (f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv|avi|mpeg|mpg|ogv)$/i.test(f.name)));
+  const metas = metaList || (pendingRestore ? pendingRestore.files : []);
+  const room = MAX - items.length;
+  if (candidates.length > room) ui.notice.textContent = '最多同时对比4个视频，已载入前' + room + '个';
+  if (candidates.length !== list.length) ui.notice.textContent += ' 已跳过非视频文件';
+  let applied = 0;
+  for (const file of candidates.slice(0, room)) {
+    const meta = metas.find(m => m && m.name === file.name && (!m.size || m.size === file.size)) || null;
+    const i = make(file, meta && meta.handle);
+    if (meta) {
+      i.offset = Number(meta.offset) || 0;
+      if (meta.fps) i.fps = Number(meta.fps) || 0;
+      applied++;
+    }
+    items.push(i);
+    ui.grid.append(i.card);
+    if (audible === null) audible = i.id;
+  }
+  if (pendingRestore) {
+    if (applied) ui.notice.textContent = '已按历史记录套用偏移参数';
+    pendingRestore = null;
+  }
+  lastSaved = null;
+  position = 0;
+  align(0);
+  render();
+  scheduleSave();
+}
+
+async function resume() {
+  if (!wanted || running || starting || !healthy()) return;
+  const list = active(position);
+  if (!list.length) { wanted = false; render(); return; }
+  if (list.some(i => i.video.seeking || i.video.readyState < 3 || i.probing)) return;
+  starting = true;
+  const ticket = epoch;
+  try {
+    await Promise.all(list.map(i => i.video.play()));
+    if (ticket !== epoch || !wanted) { if (!wanted) items.forEach(i => i.video.pause()); starting = false; return; }
+    anchor = performance.now();
+    running = true;
+    starting = false;
+    render();
+  } catch (e) {
+    if (ticket !== epoch) { starting = false; return; }
+    stop();
+    ui.notice.textContent = '播放未启动，请再点一次开始';
+  }
+}
+
+function toggle() {
+  if (!healthy()) return;
+  if (wanted) { stop(); return; }
+  if (position >= duration() - 0.025) seek(0);
+  wanted = true;
+  align(position);
+  resume();
+  render();
+}
+
+/* ---------- 历史记录与恢复 ---------- */
+function snapshotEntry() {
+  return {
+    id: 'set_' + Date.now(),
+    savedAt: Date.now(),
+    fpsOverride,
+    files: items.map(i => ({
+      name: i.file.name,
+      size: i.file.size,
+      lastModified: i.file.lastModified,
+      offset: i.offset,
+      fps: i.fps || 0,
+      handle: i.handle || null
+    }))
+  };
+}
+const signature = files => files.map(f => f.name + ':' + (f.size || 0)).sort().join('|');
+
+async function saveNow() {
+  if (!items.length) {
+    await DB.set('last', null);
+    lastSaved = null;
+    return;
+  }
+  const entry = snapshotEntry();
+  await DB.set('last', entry);
+  const sig = signature(entry.files);
+  history = history.filter(h => signature(h.files) !== sig);
+  history.unshift(entry);
+  if (history.length > HISTORY_LIMIT) history = history.slice(0, HISTORY_LIMIT);
+  await DB.set('history', history);
+  renderHistory();
+}
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveNow(); }, 400);
+}
+
+function toggleDrawer(open) {
+  const show = open !== undefined ? open : ui.historyDrawer.hidden;
+  ui.historyDrawer.hidden = !show;
+  ui.drawerBackdrop.hidden = !show;
+}
+
+function renderHistory() {
+  ui.historyCount.textContent = String(history.length);
+  ui.historyList.innerHTML = '';
+  if (!history.length) {
+    const d = document.createElement('div');
+    d.className = 'hempty';
+    d.textContent = '暂无对比记录。添加视频后会自动记录文件组合与帧偏移。';
+    ui.historyList.append(d);
+    return;
+  }
+  for (const entry of history) {
+    const row = document.createElement('div');
+    row.className = 'hrow';
+    const date = new Date(entry.savedAt);
+    const stamp = String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+      + ' ' + String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0');
+    const hasHandles = entry.files.every(f => f.handle);
+    const main = document.createElement('div');
+    main.className = 'hmain';
+    main.innerHTML = '<span class="htime mono">' + stamp + ' · ' + entry.files.length + '个视频 <span class="hmeta">'
+      + (hasHandles ? '可直接恢复' : '需重选文件') + '</span></span>'
+      + '<span class="hnames">' + entry.files.map(f => f.name).join('、') + '</span>';
+    const act = document.createElement('div');
+    act.className = 'hact';
+    const go = document.createElement('button');
+    go.textContent = '恢复';
+    go.onclick = () => { toggleDrawer(false); restoreEntry(entry); };
+    const del = document.createElement('button');
+    del.className = 'btn-ghost';
+    del.textContent = '删除';
+    del.onclick = () => {
+      history = history.filter(h => h.id !== entry.id);
+      DB.set('history', history);
+      renderHistory();
+    };
+    act.append(go, del);
+    row.append(main, act);
+    ui.historyList.append(row);
+  }
+}
+
+async function restoreEntry(entry) {
+  if (!entry || !entry.files || !entry.files.length) return;
+  const granted = [];
+  let missing = 0;
+  for (const meta of entry.files) {
+    if (!meta.handle) { missing++; continue; }
+    try {
+      let perm = await meta.handle.queryPermission({ mode: 'read' });
+      if (perm !== 'granted') perm = await meta.handle.requestPermission({ mode: 'read' });
+      if (perm !== 'granted') { missing++; continue; }
+      const file = await meta.handle.getFile();
+      granted.push({ file, meta });
+    } catch (e) { missing++; }
+  }
+  if (!granted.length) {
+    pendingRestore = { files: entry.files };
+    ui.notice.textContent = '无文件句柄，请点「添加视频」重选同名文件以自动套用偏移';
+    return;
+  }
+  stop();
+  items.forEach(dispose);
+  items = [];
+  audible = null;
+  lastSaved = null;
+  if (entry.fpsOverride) { fpsOverride = entry.fpsOverride; ui.fpsSelect.value = fpsOverride; }
+  for (const { file, meta } of granted) {
+    const i = make(file, meta.handle);
+    i.offset = Number(meta.offset) || 0;
+    if (meta.fps) i.fps = Number(meta.fps) || 0;
+    items.push(i);
+    ui.grid.append(i.card);
+  }
+  if (!items.length) { render(); return; }
+  audible = items[0].id;
+  position = 0;
+  align(0);
+  render();
+  if (missing) ui.notice.textContent = '已恢复' + granted.length + '个，另有' + missing + '个需重新授权';
+  scheduleSave();
+}
+
+/* ---------- 事件绑定 ---------- */
+ui.play.onclick = toggle;
+ui.prevFrame.onclick = () => stepFrames(-1);
+ui.nextFrame.onclick = () => stepFrames(1);
+ui.restart.onclick = () => seek(0);
+
+ui.seek.addEventListener('pointerdown', () => {
+  scrubbing = true;
+  scrubPending = Number(ui.seek.value);
+  if (wanted) freeze();
+});
+ui.seek.addEventListener('input', () => {
+  scrubbing = true;
+  scrubPending = Number(ui.seek.value);
+  ui.current.textContent = tc(scrubPending, masterFps());
+  updateSeekProgress(scrubPending, Number(ui.seek.max) || 0);
+  ui.status.textContent = '正在定位…';
+});
+const finishScrub = () => {
+  if (!scrubbing) return;
+  const target = scrubPending != null ? scrubPending : Number(ui.seek.value);
+  scrubbing = false;
+  scrubPending = null;
+  seek(target);
+};
+ui.seek.addEventListener('change', finishScrub);
+ui.seek.addEventListener('pointerup', finishScrub);
+
+ui.fpsSelect.onchange = () => {
+  fpsOverride = ui.fpsSelect.value;
+  render();
+  scheduleSave();
+};
+
+document.querySelectorAll('[data-layout]').forEach(btn => {
+  btn.onclick = () => {
+    layoutMode = btn.dataset.layout;
+    document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  };
+});
+
+ui.themeBtn.onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', cur);
+  ui.themeBtn.textContent = cur === 'light' ? '暗房' : '浅灰';
+  try { localStorage.setItem('vc_theme', cur); } catch (e) {}
+};
+
+ui.historyBtn.onclick = () => toggleDrawer();
+ui.drawerClose.onclick = () => toggleDrawer(false);
+ui.drawerBackdrop.onclick = () => toggleDrawer(false);
+
+async function pickFiles() {
+  if (window.showOpenFilePicker) {
+    try {
+      const handles = await window.showOpenFilePicker({
+        multiple: true,
+        types: [{ description: '视频文件', accept: { 'video/*': ['.mp4', '.mov', '.webm', '.m4v', '.mkv', '.avi'] } }]
+      });
+      const pairs = await Promise.all(handles.map(async h => ({ handle: h, file: await h.getFile() })));
+      const metas = pairs.map(p => ({ name: p.file.name, size: p.file.size, handle: p.handle }));
+      if (pendingRestore) {
+        const recorded = pendingRestore.files;
+        const merged = pairs.map(p => {
+          const m = recorded.find(r => r.name === p.file.name);
+          return { name: p.file.name, size: p.file.size, handle: p.handle, offset: m ? m.offset : 0, fps: m ? m.fps : 0 };
+        });
+        pendingRestore = { files: merged };
+      }
+      add(pairs.map(p => p.file), metas);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+  }
+  ui.files.click();
+}
+
+ui.add.onclick = pickFiles;
+ui.emptyAdd.onclick = pickFiles;
+ui.files.onchange = () => { add(ui.files.files); ui.files.value = ''; };
+ui.replacement.onchange = () => {
+  const file = ui.replacement.files[0];
+  ui.replacement.value = '';
+  if (!file) return;
+  const index = items.findIndex(i => i.id === replaceId);
+  if (index < 0) return;
+  stop();
+  const old = items[index];
+  const i = make(file, null);
+  if (audible === old.id) audible = i.id;
+  items[index] = i;
+  ui.grid.replaceChild(i.card, old.card);
+  dispose(old);
+  position = 0;
+  align(0);
+  ui.notice.textContent = '已替换并重置到开头';
+  render();
+  scheduleSave();
+};
+ui.clear.onclick = () => {
+  stop();
+  const old = items;
+  items = [];
+  old.forEach(dispose);
+  audible = null;
+  position = 0;
+  ui.notice.textContent = '';
+  render();
+  scheduleSave();
+};
+
+const dropSaved = async () => {
+  lastSaved = null;
+  ui.restore.hidden = true;
+  ui.restoreChip.hidden = true;
+  await DB.set('last', null);
+};
+ui.restoreGo.onclick = () => restoreEntry(lastSaved);
+ui.restoreChipGo.onclick = () => restoreEntry(lastSaved);
+ui.restoreDrop.onclick = dropSaved;
+ui.restoreChipDrop.onclick = dropSaved;
+
+ui.historyClear.onclick = () => {
+  history = [];
+  DB.set('history', history);
+  renderHistory();
+};
+
+let dragDepth = 0;
+document.addEventListener('dragenter', e => {
+  if (Array.from(e.dataTransfer.types).includes('Files')) {
+    e.preventDefault();
+    dragDepth++;
+    document.body.classList.add('dragging');
+  }
+});
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('dragleave', () => {
+  if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); }
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
+  add(e.dataTransfer.files);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !ui.historyDrawer.hidden) { toggleDrawer(false); return; }
+  if (e.target.matches('button,input,textarea,select,.jog-strip') || e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (healthy() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const dir = e.key === 'ArrowRight' ? 1 : -1;
+    if (e.shiftKey) seek(now() + dir * 1); else stepFrames(dir);
+  }
+});
+
+window.addEventListener('resize', render);
+
+function tick() {
+  if (running) {
+    const t = now();
+    const total = duration();
+    const fps = masterFps();
+    if (t >= total) {
+      freeze();
+      position = total;
+      wanted = false;
+      align(position);
+      render();
+    } else {
+      for (const i of active(t)) {
+        if (i.video.seeking || i.probing) continue;
+        const target = videoTime(i, t);
+        const drift = i.video.currentTime - target;
+        if (Math.abs(drift) > 0.18) { i.video.currentTime = target; i.video.playbackRate = 1; }
+        else i.video.playbackRate = drift > 0.045 ? 0.97 : drift < -0.045 ? 1.03 : 1;
+      }
+      if (!scrubbing) {
+        ui.seek.value = t;
+        ui.current.textContent = tc(t, fps);
+        updateSeekProgress(t, total);
+      }
+      for (const i of items) {
+        i.endedEl.hidden = !(t + i.offset >= i.duration - 0.025);
+        if (!i.error && i.duration) {
+          i.tcbox.textContent = tc(clamp(t + i.offset, 0, i.duration), i.fps || fps) + ' / ' + tc(i.duration, i.fps || fps);
+        }
+      }
+    }
+  } else if (wanted) resume();
+  requestAnimationFrame(tick);
+}
+
+window.addEventListener('pagehide', () => { items.forEach(i => URL.revokeObjectURL(i.url)); });
+
+(async () => {
+  try {
+    const savedTheme = localStorage.getItem('vc_theme');
+    if (savedTheme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+      ui.themeBtn.textContent = '暗房';
+    }
+  } catch (e) {}
+  render();
+  history = (await DB.get('history')) || [];
+  renderHistory();
+  const last = await DB.get('last');
+  if (last && last.files && last.files.length) {
+    lastSaved = last;
+    const d = new Date(last.savedAt);
+    const desc = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+      + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0')
+      + ' · ' + last.files.map(f => f.name).join('、');
+    ui.restoreDesc.textContent = desc;
+    ui.restoreChipText.textContent = '上次：' + last.files.map(f => f.name).join('、');
+    render();
+  }
+  requestAnimationFrame(tick);
+})();
+})();
+</script>
+</html>
